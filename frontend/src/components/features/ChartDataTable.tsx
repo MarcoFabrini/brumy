@@ -1,7 +1,7 @@
 export interface ChartDataTableProps {
   /** Titolo del grafico: dà il nome accessibile alla tabella. */
   caption: string;
-  /** Intestazioni di colonna; la prima descrive l'etichetta di riga (mese, categoria…). */
+  /** Intestazioni di colonna; la prima descrive l'etichetta di riga (mese, giorno, categoria…). */
   columns: string[];
   /** Una riga per punto dati, già formattata: la prima cella è l'etichetta della riga. */
   rows: string[][];
@@ -26,8 +26,9 @@ export function ChartDataTable({ caption, columns, rows }: ChartDataTableProps) 
           </tr>
         </thead>
         <tbody>
-          {rows.map(([label = '', ...cells]) => (
-            <tr key={label}>
+          {/* Chiave per posizione: due pieni dello stesso giorno hanno la stessa etichetta. */}
+          {rows.map(([label = '', ...cells], row) => (
+            <tr key={row}>
               <th scope="row">{label}</th>
               {cells.map((cell, i) => (
                 <td key={columns[i + 1] ?? i}>{cell}</td>

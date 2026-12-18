@@ -190,7 +190,52 @@ final class VehicleChartsTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $dashboard = $this->jsonBody();
 
-        self::assertSame($dashboard, $this->charts($token, $vehicle, '?months=6'));
+        // I singoli pieni li ha solo il veicolo: tra più veicoli non formerebbero una serie.
+        self::assertArrayNotHasKey('fills', $dashboard);
+        $charts = $this->charts($token, $vehicle, '?months=6');
+        self::assertCount(1, $charts['fills']);
+        unset($charts['fills']);
+        self::assertSame($dashboard, $charts);
+    }
+
+    // ---------------- un punto per pieno ----------------
+
+    public function testFillsHaveOnePointPerClosingFullTankEvenInTheSameMonthAndDay(): void
+    {
+        [$owner, $org, $token] = $this->createAuthenticatedUser();
+        $vehicle = $this->ownedVehicle($owner, $org);
+        // Primo pieno fuori dalla finestra: è solo il punto di partenza, come il parziale nel mezzo.
+        $this->refueling($vehicle, $this->day(-3), 10000, '40.000', '1.0000');
+        $this->refueling($vehicle, $this->day(-1, 3), 10200, '10.000', '1.0000', full: false);
+        $this->refueling($vehicle, $this->day(-1, 5), 10600, '30.000', '1.0000');
+        // Due pieni lo stesso giorno, inseriti in ordine inverso: conta l'odometro.
+        $this->refueling($vehicle, $this->day(-1, 20), 11500, '20.000', '1.0000');
+        $this->refueling($vehicle, $this->day(-1, 20), 11100, '25.000', '1.0000');
+
+        $fills = $this->charts($token, $vehicle, '?months=2')['fills'];
+
+        self::assertSame([15, 20, 20], array_column($fills, 'consumption'));
+        self::assertSame(
+            [$this->day(-1, 5)->format('Y-m-d'), $this->day(-1, 20)->format('Y-m-d'), $this->day(-1, 20)->format('Y-m-d')],
+            array_column($fills, 'date'),
+        );
+        self::assertCount(3, array_unique(array_column($fills, 'refuelingId')));
+        self::assertGreaterThan($fills[2]['refuelingId'], $fills[1]['refuelingId']);
+    }
+
+    public function testFillsOfABiFuelVehicleAreInDateOrderWithTheirFuel(): void
+    {
+        [$owner, $org, $token] = $this->createAuthenticatedUser();
+        $vehicle = $this->ownedVehicle($owner, $org, ['fuelType' => FuelType::GASOLINE, 'secondaryFuelType' => FuelType::LPG]);
+        $this->refueling($vehicle, $this->day(-1, 1), 1000, '10.000', '1.0000', fuel: FuelType::LPG);
+        $this->refueling($vehicle, $this->day(-1, 5), 1100, '10.000', '1.0000', fuel: FuelType::LPG);
+        $this->refueling($vehicle, $this->day(-1, 10), 1200, '10.000', '1.0000', fuel: FuelType::GASOLINE);
+        $this->refueling($vehicle, $this->day(-1, 15), 1350, '10.000', '1.0000', fuel: FuelType::GASOLINE);
+
+        $fills = $this->charts($token, $vehicle, '?months=2')['fills'];
+
+        self::assertSame(['lpg', 'gasoline'], array_column($fills, 'fuelType'));
+        self::assertSame([10, 15], array_column($fills, 'consumption'));
     }
 
     // ---------------- spese ricorrenti ----------------

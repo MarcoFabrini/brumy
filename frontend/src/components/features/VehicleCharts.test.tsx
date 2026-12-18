@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '@/i18n';
 import { authFetch } from '@/api/client';
-import type { DashboardCharts as DashboardChartsData } from '@/api/types/dashboardCharts';
+import type { VehicleCharts as VehicleChartsData } from '@/api/types/dashboardCharts';
 import { VehicleCharts } from './VehicleCharts';
 
 vi.mock('@/api/client', async (importOriginal) => ({
@@ -23,7 +23,7 @@ vi.mock('recharts', async (importOriginal) => {
   };
 });
 
-const charts: DashboardChartsData = {
+const charts: VehicleChartsData = {
   from: '2026-10',
   to: '2026-10',
   fuelTypes: ['diesel'],
@@ -37,6 +37,7 @@ const charts: DashboardChartsData = {
   ],
   spendingByCategory: [{ category: 'fuel', name: null, amount: '84.58' }],
   totals: { spending: '84.58', kmDriven: 900 },
+  fills: [{ refuelingId: 3, date: '2026-10-12', fuelType: 'diesel', consumption: 19.5 }],
 };
 
 function renderCharts(vehicleId: number) {
@@ -65,7 +66,7 @@ describe('VehicleCharts', () => {
     expect(await screen.findByRole('table', { name: 'Spese mensili' })).toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Spese per categoria' })).toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Km percorsi' })).toBeInTheDocument();
-    expect(screen.getByRole('table', { name: 'Consumo medio (km/l)' })).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Consumo per pieno (km/l)' })).toBeInTheDocument();
     expect(mockedAuthFetch).toHaveBeenCalledWith('/api/vehicles/1/charts?months=12');
   });
 });

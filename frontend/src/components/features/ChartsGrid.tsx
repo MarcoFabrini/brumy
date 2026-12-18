@@ -4,12 +4,12 @@ import { ConsumptionTrendChart } from './ConsumptionTrendChart';
 import { KmDrivenChart } from './KmDrivenChart';
 import { MonthlySpendingChart } from './MonthlySpendingChart';
 import { SpendingByCategoryChart } from './SpendingByCategoryChart';
-import type { DashboardCharts } from '@/api/types/dashboardCharts';
+import type { VehicleCharts } from '@/api/types/dashboardCharts';
 import { groupCategories, toConsumptionRows, toKmDrivenRows, toMonthlySpendingRows } from '@/lib/dashboardCharts';
 import { useFormat } from '@/hooks/useFormat';
 
 export interface ChartsGridProps {
-  data: DashboardCharts | undefined;
+  data: VehicleCharts | undefined;
   isLoading: boolean;
 }
 
@@ -28,7 +28,7 @@ export function ChartsGrid({ data, isLoading }: ChartsGridProps) {
       spending: toMonthlySpendingRows(data, fmt.month),
       categories: groupCategories(data.spendingByCategory),
       km: toKmDrivenRows(data, fmt.month),
-      consumption: toConsumptionRows(data, fmt.month),
+      consumption: toConsumptionRows(data, fmt.day),
       fuelTypes: data.fuelTypes,
     };
   }, [data, fmt]);

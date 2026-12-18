@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use App\Entity\Refueling;
 use App\Entity\Vehicle;
 use App\Enum\FuelType;
 use App\Enum\RecurringPeriod;
@@ -19,6 +20,8 @@ use Symfony\Contracts\Cache\ItemInterface;
  * Le spese ricorrenti si contano a ogni addebito già avvenuto ({@see RecurringSchedule}): il calcolo
  * dipende dal giorno corrente, non solo dai dati scritti. Il TTL della cache (300 s) è un ritardo
  * accettabile per un cambio di giorno; la modifica di una spesa invalida comunque la cache.
+ *
+ * @phpstan-import-type RefuelingRow from FuelConsumption
  */
 final class VehicleStatsService
 {
@@ -111,6 +114,28 @@ final class VehicleStatsService
         return max($this->maxRecordedKm((int) $vehicle->getId()), $vehicle->getInitialKm());
     }
 
+    /**
+     * Consumo (km/l) dell'intervallo chiuso da questo rifornimento, null se non ne chiude uno valido (parziale, primo
+     * pieno, odometro incoerente, altro carburante in mezzo: vedi {@see FuelConsumption}).
+     *
+     * Si calcola a ogni lettura e non si salva: correggere un rifornimento precedente cambia anche questo valore.
+     */
+    public function consumptionOfRefueling(Refueling $refueling): ?float
+    {
+        if (!$refueling->isFullTank()) {
+            return null;
+        }
+
+        $rows = $this->refuelingRows((int) $refueling->getVehicle()->getId());
+        foreach ($this->consumption->intervals($rows, $refueling->getFuelType()->value) as $interval) {
+            if ($interval['refuelingId'] === (int) $refueling->getId()) {
+                return $this->consumption->kmPerLiter([$interval]);
+            }
+        }
+
+        return null;
+    }
+
     // ----- internals -----
 
     /**
@@ -121,15 +146,7 @@ final class VehicleStatsService
      */
     private function averageConsumptionPerFuel(int $vehicleId, array $fuels): array
     {
-        // Una sola lettura ordinata di tutti i rifornimenti: servono anche quelli dell'altro carburante.
-        /** @var list<array{km: string|int, liters: string, full_tank: string|int|bool, fuel_type: string, refueled_at: string, id: string|int}> $rows */
-        $rows = $this->db->fetchAllAssociative(
-            'SELECT km, liters, full_tank, fuel_type, refueled_at, id
-             FROM refuelings
-             WHERE vehicle_id = :vid
-             ORDER BY refueled_at ASC, km ASC, id ASC',
-            ['vid' => $vehicleId],
-        );
+        $rows = $this->refuelingRows($vehicleId);
 
         $result = [];
         foreach ($fuels as $fuel) {
@@ -137,6 +154,25 @@ final class VehicleStatsService
         }
 
         return $result;
+    }
+
+    /**
+     * Una sola lettura ordinata di tutti i rifornimenti: per il consumo servono anche quelli dell'altro carburante.
+     *
+     * @return list<RefuelingRow>
+     */
+    private function refuelingRows(int $vehicleId): array
+    {
+        /** @var list<RefuelingRow> $rows */
+        $rows = $this->db->fetchAllAssociative(
+            'SELECT id, km, liters, full_tank, fuel_type, refueled_at
+             FROM refuelings
+             WHERE vehicle_id = :vid
+             ORDER BY refueled_at ASC, km ASC, id ASC',
+            ['vid' => $vehicleId],
+        );
+
+        return $rows;
     }
 
     /** Odometro più alto tra rifornimenti e manutenzioni (0 se nessun record). */

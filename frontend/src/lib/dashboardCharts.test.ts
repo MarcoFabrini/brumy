@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { DashboardCharts } from '@/api/types/dashboardCharts';
+import type { VehicleCharts } from '@/api/types/dashboardCharts';
 import {
   groupCategories,
   hasConsumption,
@@ -13,7 +13,7 @@ import {
 
 const zeroSpending = { refuelings: '0.00', scheduled: '0.00', unscheduled: '0.00', inspection: '0.00', taxes: '0.00', insurance: '0.00', expenses: '0.00', total: '0.00' };
 
-const charts = (overrides: Partial<DashboardCharts> = {}): DashboardCharts => ({
+const charts = (overrides: Partial<VehicleCharts> = {}): VehicleCharts => ({
   from: '2026-09',
   to: '2026-10',
   fuelTypes: ['diesel', 'lpg'],
@@ -31,6 +31,7 @@ const charts = (overrides: Partial<DashboardCharts> = {}): DashboardCharts => ({
     { category: 'fuel', name: null, amount: '84.58' },
   ],
   totals: { spending: '734.58', kmDriven: 1200 },
+  fills: [{ refuelingId: 7, date: '2026-09-12', fuelType: 'diesel', consumption: 15.38 }],
   ...overrides,
 });
 
@@ -48,12 +49,18 @@ describe('righe dei grafici', () => {
     expect(toKmDrivenRows(charts(), label).map((r) => r.km)).toEqual([1200, 0]);
   });
 
-  it('consumo: un valore per ogni carburante di fuelTypes, null se manca nel mese', () => {
+  it('consumo: una riga per pieno (anche nello stesso giorno), null per gli altri carburanti', () => {
     const data = charts({
-      months: [{ month: '2026-09', spending: zeroSpending, kmDriven: 0, consumption: { diesel: 15.38 } }],
+      fills: [
+        { refuelingId: 7, date: '2026-09-12', fuelType: 'diesel', consumption: 15.38 },
+        { refuelingId: 9, date: '2026-09-20', fuelType: 'lpg', consumption: 10.5 },
+        { refuelingId: 8, date: '2026-09-20', fuelType: 'diesel', consumption: 16 },
+      ],
     });
     expect(toConsumptionRows(data, label)).toEqual([
-      { month: '2026-09', label: 'L2026-09', values: { diesel: 15.38, lpg: null } },
+      { refuelingId: 7, label: 'L2026-09-12', values: { diesel: 15.38, lpg: null } },
+      { refuelingId: 9, label: 'L2026-09-20', values: { diesel: null, lpg: 10.5 } },
+      { refuelingId: 8, label: 'L2026-09-20', values: { diesel: 16, lpg: null } },
     ]);
   });
 });
@@ -97,6 +104,7 @@ describe('serie vuote', () => {
     fuelTypes: ['diesel'],
     months: [{ month: '2026-10', spending: zeroSpending, kmDriven: 0, consumption: { diesel: null } }],
     spendingByCategory: [],
+    fills: [],
   });
 
   it('con dati', () => {
@@ -105,7 +113,7 @@ describe('serie vuote', () => {
     expect(hasConsumption(toConsumptionRows(charts(), label))).toBe(true);
   });
 
-  it('spese tutte a zero, km tutti a zero, consumo tutto null', () => {
+  it('spese tutte a zero, km tutti a zero, nessun pieno che chiude un intervallo', () => {
     expect(hasSpending(toMonthlySpendingRows(empty, label))).toBe(false);
     expect(hasKmDriven(toKmDrivenRows(empty, label))).toBe(false);
     expect(hasConsumption(toConsumptionRows(empty, label))).toBe(false);

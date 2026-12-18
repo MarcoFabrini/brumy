@@ -57,7 +57,8 @@ export function useCreateRefueling() {
   return useMutation({
     mutationFn: (body: CreateRefuelingDto) => createRefueling(body),
     onSuccess: (_data, vars) => {
-      void qc.invalidateQueries({ queryKey: refuelingKeys.byVehicle(vars.vehicleId) });
+      // Anche i dettagli: un rifornimento inserito tra altri due cambia il consumo del pieno successivo.
+      void qc.invalidateQueries({ queryKey: refuelingKeys.all });
       void qc.invalidateQueries({ queryKey: userValueKeys.all });
       invalidateVehicleStats(qc, vars.vehicleId);
     },

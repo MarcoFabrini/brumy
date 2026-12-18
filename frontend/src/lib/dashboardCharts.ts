@@ -1,11 +1,12 @@
-import type { DashboardCharts } from '@/api/types/dashboardCharts';
+import type { DashboardCharts, VehicleCharts } from '@/api/types/dashboardCharts';
 
 /**
- * Trasformazioni pure dalla risposta di `GET /api/dashboard/charts` alle righe dei grafici:
+ * Trasformazioni pure dalla risposta di `GET /api/vehicles/{id}/charts` (e `/api/dashboard/charts`) alle righe dei grafici:
  * stringhe decimali → number (recharts lavora su numeri), etichetta del mese già formattata.
  */
 
 type MonthFormatter = (yyyyMm: string) => string;
+type DayFormatter = (iso: string) => string;
 
 /** Serie mensili di spesa, una per sezione di costo, nell'ordine dell'API. */
 export const SPENDING_SERIES = ['refuelings', 'scheduled', 'unscheduled', 'inspection', 'taxes', 'insurance', 'expenses'] as const;
@@ -23,10 +24,11 @@ export interface KmDrivenRow {
   km: number;
 }
 
+/** Un pieno che chiude un intervallo: due pieni dello stesso giorno sono due righe. */
 export interface ConsumptionRow {
-  month: string;
+  refuelingId: number;
   label: string;
-  /** Carburante → km/l (null = nessun intervallo tra pieni chiuso nel mese). */
+  /** Carburante → km/l (null per i carburanti diversi da quello del pieno). */
   values: Record<string, number | null>;
 }
 
@@ -61,12 +63,12 @@ export function toKmDrivenRows(charts: DashboardCharts, formatLabel: MonthFormat
   return charts.months.map(({ month, kmDriven }) => ({ month, label: formatLabel(month), km: kmDriven }));
 }
 
-/** Una riga per mese con un valore per ogni carburante di `fuelTypes` (null se manca nel mese). */
-export function toConsumptionRows(charts: DashboardCharts, formatLabel: MonthFormatter): ConsumptionRow[] {
-  return charts.months.map(({ month, consumption }) => ({
-    month,
-    label: formatLabel(month),
-    values: Object.fromEntries(charts.fuelTypes.map((fuel) => [fuel, consumption[fuel] ?? null])),
+/** Una riga per pieno, col valore sotto il suo carburante e null sotto gli altri di `fuelTypes`. */
+export function toConsumptionRows(charts: VehicleCharts, formatLabel: DayFormatter): ConsumptionRow[] {
+  return charts.fills.map(({ refuelingId, date, fuelType, consumption }) => ({
+    refuelingId,
+    label: formatLabel(date),
+    values: Object.fromEntries(charts.fuelTypes.map((fuel) => [fuel, fuel === fuelType ? consumption : null])),
   }));
 }
 

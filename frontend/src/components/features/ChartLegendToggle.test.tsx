@@ -32,8 +32,8 @@ const spending: MonthlySpendingRow[] = [
   { month: '2026-09', label: 'set 26', refuelings: 84.58, scheduled: 120, unscheduled: 0, inspection: 0, taxes: 0, insurance: 0, expenses: 12, total: 216.58 },
 ];
 const consumption: ConsumptionRow[] = [
-  { month: '2026-09', label: 'set 26', values: { gasoline: 14.25, lpg: 10.5 } },
-  { month: '2026-10', label: 'ott 26', values: { gasoline: 15.1, lpg: 11 } },
+  { refuelingId: 1, label: '12 set', values: { gasoline: 14.25, lpg: 10.5 } },
+  { refuelingId: 2, label: '3 ott', values: { gasoline: 15.1, lpg: 11 } },
 ];
 const followed: FollowedFuelStation[] = [
   {

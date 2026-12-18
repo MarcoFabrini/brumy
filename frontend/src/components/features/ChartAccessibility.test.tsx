@@ -27,13 +27,16 @@ const km: KmDrivenRow[] = [
   { month: '2026-10', label: 'ott 26', km: 300 },
 ];
 const consumption: ConsumptionRow[] = [
-  { month: '2026-09', label: 'set 26', values: { gasoline: 14.25, lpg: 10.5 } },
-  { month: '2026-10', label: 'ott 26', values: { gasoline: 15.1, lpg: null } },
+  { refuelingId: 1, label: '12 set', values: { gasoline: 14.25, lpg: null } },
+  { refuelingId: 2, label: '3 ott', values: { gasoline: null, lpg: 10.5 } },
 ];
 const slices: CategorySlice[] = [
   { category: 'expense:1', name: 'Assicurazione', amount: 1650 },
   { category: 'fuel', name: null, amount: 84.58 },
 ];
+
+// Senza animazione i punti delle linee si disegnano subito.
+vi.mock('@/hooks/usePrefersReducedMotion', () => ({ usePrefersReducedMotion: () => true }));
 
 /** Testo di ogni cella di una riga, con gli spazi non separabili di Intl resi spazi normali. */
 function rowTexts(table: HTMLElement, rowLabel: string): string[] {
@@ -122,25 +125,38 @@ describe('grafici — alternativa testuale per screen reader', () => {
     });
   });
 
-  describe('consumo medio', () => {
-    it('una colonna per carburante col nome tradotto e "Nessun dato" dove manca l\'intervallo', () => {
+  describe('consumo per pieno', () => {
+    it('una colonna per carburante col nome tradotto e "Nessun dato" sotto gli altri carburanti', () => {
       const { container } = render(<ConsumptionTrendChart rows={consumption} fuelTypes={['gasoline', 'lpg']} />);
-      const table = screen.getByRole('table', { name: 'Consumo medio (km/l)' });
+      const table = screen.getByRole('table', { name: 'Consumo per pieno (km/l)' });
 
-      expect(headers(table)).toEqual(['Mese', 'Benzina', 'GPL']);
-      expect(rowTexts(table, 'set 26')).toEqual(['14,25', '10,5']);
-      expect(rowTexts(table, 'ott 26')).toEqual(['15,1', 'Nessun dato']);
+      expect(headers(table)).toEqual(['Data', 'Benzina', 'GPL']);
+      expect(rowTexts(table, '12 set')).toEqual(['14,25', 'Nessun dato']);
+      expect(rowTexts(table, '3 ott')).toEqual(['Nessun dato', '10,5']);
       expectVisualHiddenAndTableExposed(container, table);
     });
 
     it('in inglese punto decimale e testo per i valori mancanti', async () => {
       await i18n.changeLanguage('en');
       render(<ConsumptionTrendChart rows={consumption} fuelTypes={['gasoline', 'lpg']} />);
-      const table = screen.getByRole('table', { name: 'Average consumption (km/l)' });
+      const table = screen.getByRole('table', { name: 'Consumption per fill-up (km/l)' });
 
-      expect(headers(table)).toEqual(['Month', 'Gasoline', 'LPG']);
-      expect(rowTexts(table, 'set 26')).toEqual(['14.25', '10.5']);
-      expect(rowTexts(table, 'ott 26')).toEqual(['15.1', 'No data']);
+      expect(headers(table)).toEqual(['Date', 'Gasoline', 'LPG']);
+      expect(rowTexts(table, '12 set')).toEqual(['14.25', 'No data']);
+      expect(rowTexts(table, '3 ott')).toEqual(['No data', '10.5']);
+    });
+
+    it('due pieni dello stesso giorno sono due righe e due punti', () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const sameDay: ConsumptionRow[] = [
+        { refuelingId: 1, label: '12 set', values: { gasoline: 14.25 } },
+        { refuelingId: 2, label: '12 set', values: { gasoline: 15.1 } },
+      ];
+      const { container } = render(<ConsumptionTrendChart rows={sameDay} fuelTypes={['gasoline']} />);
+
+      expect(screen.getAllByRole('rowheader', { name: '12 set' })).toHaveLength(2);
+      expect(container.querySelectorAll('.recharts-line-dot')).toHaveLength(2);
+      expect(consoleError).not.toHaveBeenCalledWith(expect.stringContaining('same key'), expect.anything(), expect.anything());
     });
 
     it('senza intervalli tra pieni mostra il messaggio e nessuna tabella', () => {

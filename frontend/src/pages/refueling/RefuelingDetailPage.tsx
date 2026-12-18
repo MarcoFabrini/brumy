@@ -77,6 +77,14 @@ export function RefuelingDetailPage() {
             </span>
           }
         />
+        <InfoRow
+          label={t('refueling.consumption')}
+          value={
+            data.consumption !== null
+              ? `${fmt.decimal(data.consumption, 2)} ${t('dashboard.charts.unit_km_per_liter')}`
+              : t(data.fullTank ? 'refueling.consumption_unavailable' : 'refueling.consumption_partial')
+          }
+        />
         {data.station && <InfoRow label={t('refueling.station')} value={<span className="truncate">{data.station}</span>} />}
         <NotesRow label={t('common.notes')} notes={data.notes} />
       </InfoList>

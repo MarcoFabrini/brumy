@@ -17,7 +17,7 @@ Self-hosted vehicle management (PWA): fuel logs, scheduled and unscheduled work,
 - **Fuel prices (Italy):** when you add a refueling, pick a nearby station or search one by name and its price is filled in, from the Ministry's daily open data; stations in your list remember theirs, so it works from home too. Follow the stations you use and a chart on the home page shows how their prices change, day by day.
 - **Components:** keep the model, serial number, shop and price of every part you buy, link it to the work where it was fitted and see where it was used.
 - **Reminders:** by date or by mileage, recurring, with email and push notifications; saving an inspection, an insurance or a road tax proposes the next due date and updates the reminder for you.
-- **Charts:** monthly spending and spending per section, distance and consumption, for all your vehicles or one of them; recurring expenses count at every charge.
+- **Charts:** monthly spending, spending per section and distance, for all your vehicles or one of them, and the consumption of every fill-up; recurring expenses count at every charge.
 - **Family and sharing:** organizations with invited members, vehicles shared read-only, ownership transfer; attachments (photos, PDFs) on every record; light and dark theme; Italian and English.
 
 ### Screenshots
@@ -250,7 +250,7 @@ Gestione veicoli self-hosted (PWA): rifornimenti, lavori ordinari e imprevisti, 
 - **Prezzi del carburante (Italia):** inserendo un rifornimento scegli un distributore vicino o lo cerchi per nome e il prezzo si compila da solo, dai dati aperti giornalieri del Ministero; i distributori del tuo elenco ricordano il loro, così funziona anche da casa. Segui i distributori che usi e un grafico sulla home mostra come cambiano i loro prezzi, giorno per giorno.
 - **Componenti:** modello, numero di serie, negozio e prezzo di ogni pezzo che compri, collegato al lavoro in cui è stato montato, con l'elenco dei lavori in cui è stato usato.
 - **Promemoria:** a data o a km, ricorrenti, con notifiche email e push; salvando una revisione, un'assicurazione o il bollo ti viene proposta la prossima scadenza e il promemoria si aggiorna da solo.
-- **Grafici:** spesa mensile e per sezione, km percorsi e consumi, per tutti i veicoli o per uno solo; le spese ricorrenti contano a ogni addebito.
+- **Grafici:** spesa mensile, spesa per sezione e km percorsi, per tutti i veicoli o per uno solo, e il consumo di ogni pieno; le spese ricorrenti contano a ogni addebito.
 - **Famiglia e condivisione:** organizzazioni con membri invitati, veicoli condivisi in sola lettura, passaggio di proprietà; allegati (foto, PDF) su ogni record; tema chiaro e scuro; italiano e inglese.
 
 ### Screenshot

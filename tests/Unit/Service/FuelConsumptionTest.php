@@ -11,9 +11,13 @@ final class FuelConsumptionTest extends TestCase
 {
     private FuelConsumption $consumption;
 
+    /** Ogni riga di {@see self::row()} prende l'id successivo: nel test, la sua posizione (da 1). */
+    private static int $lastId = 0;
+
     protected function setUp(): void
     {
         $this->consumption = new FuelConsumption();
+        self::$lastId = 0;
     }
 
     public function testConsecutiveFullTanksFormOneIntervalEach(): void
@@ -27,8 +31,8 @@ final class FuelConsumptionTest extends TestCase
         $intervals = $this->consumption->intervals($rows, 'diesel');
 
         self::assertSame([
-            ['closedOn' => '2026-01-15', 'km' => 500, 'liters' => 35.0],
-            ['closedOn' => '2026-02-01', 'km' => 500, 'liters' => 30.0],
+            ['refuelingId' => 2, 'closedOn' => '2026-01-15', 'km' => 500, 'liters' => 35.0],
+            ['refuelingId' => 3, 'closedOn' => '2026-02-01', 'km' => 500, 'liters' => 30.0],
         ], $intervals);
         self::assertSame(15.38, $this->consumption->kmPerLiter($intervals));
     }
@@ -42,7 +46,7 @@ final class FuelConsumptionTest extends TestCase
         ];
 
         self::assertSame(
-            [['closedOn' => '2026-01-10', 'km' => 600, 'liters' => 30.0]],
+            [['refuelingId' => 3, 'closedOn' => '2026-01-10', 'km' => 600, 'liters' => 30.0]],
             $this->consumption->intervals($rows, 'diesel'),
         );
     }
@@ -65,7 +69,7 @@ final class FuelConsumptionTest extends TestCase
         ];
 
         self::assertSame(
-            [['closedOn' => '2026-01-20', 'km' => 400, 'liters' => 20.0]],
+            [['refuelingId' => 4, 'closedOn' => '2026-01-20', 'km' => 400, 'liters' => 20.0]],
             $this->consumption->intervals($rows, 'gasoline'),
         );
     }
@@ -93,7 +97,7 @@ final class FuelConsumptionTest extends TestCase
 
         $intervals = $this->consumption->intervals($rows, 'diesel');
 
-        self::assertSame([['closedOn' => '2026-01-20', 'km' => 600, 'liters' => 80.0]], $intervals);
+        self::assertSame([['refuelingId' => 3, 'closedOn' => '2026-01-20', 'km' => 600, 'liters' => 80.0]], $intervals);
         self::assertSame(7.5, $this->consumption->kmPerLiter($intervals));
     }
 
@@ -109,8 +113,8 @@ final class FuelConsumptionTest extends TestCase
         $intervals = $this->consumption->intervals($rows, 'diesel');
 
         self::assertSame([
-            ['closedOn' => '2026-01-20', 'km' => 500, 'liters' => 50.0],
-            ['closedOn' => '2026-02-01', 'km' => 600, 'liters' => 40.0],
+            ['refuelingId' => 3, 'closedOn' => '2026-01-20', 'km' => 500, 'liters' => 50.0],
+            ['refuelingId' => 4, 'closedOn' => '2026-02-01', 'km' => 600, 'liters' => 40.0],
         ], $intervals);
         self::assertSame(12.22, $this->consumption->kmPerLiter($intervals));
     }
@@ -130,8 +134,8 @@ final class FuelConsumptionTest extends TestCase
         $intervals = $this->consumption->intervals($rows, 'diesel');
 
         self::assertSame([
-            ['closedOn' => '2026-01-20', 'km' => 1200, 'liters' => 80.0],
-            ['closedOn' => '2026-02-01', 'km' => 600, 'liters' => 40.0],
+            ['refuelingId' => 3, 'closedOn' => '2026-01-20', 'km' => 1200, 'liters' => 80.0],
+            ['refuelingId' => 4, 'closedOn' => '2026-02-01', 'km' => 600, 'liters' => 40.0],
         ], $intervals);
         self::assertSame(15.0, $this->consumption->kmPerLiter($intervals));
     }
@@ -143,7 +147,7 @@ final class FuelConsumptionTest extends TestCase
             self::row('2026-01-10', 11000, '10.000'), // 1000 km / 10 L = 100 km/l: ammesso
         ];
         self::assertSame(
-            [['closedOn' => '2026-01-10', 'km' => 1000, 'liters' => 10.0]],
+            [['refuelingId' => 2, 'closedOn' => '2026-01-10', 'km' => 1000, 'liters' => 10.0]],
             $this->consumption->intervals($atLimit, 'diesel'),
         );
 
@@ -165,7 +169,7 @@ final class FuelConsumptionTest extends TestCase
         ];
 
         self::assertSame(
-            [['closedOn' => '2026-02-01', 'km' => 500, 'liters' => 25.0]],
+            [['refuelingId' => 5, 'closedOn' => '2026-02-01', 'km' => 500, 'liters' => 25.0]],
             $this->consumption->intervals($rows, 'gasoline'),
         );
     }
@@ -181,10 +185,10 @@ final class FuelConsumptionTest extends TestCase
     }
 
     /**
-     * @return array{km: int, liters: string, full_tank: bool, fuel_type: string, refueled_at: string}
+     * @return array{id: int, km: int, liters: string, full_tank: bool, fuel_type: string, refueled_at: string}
      */
     private static function row(string $date, int $km, string $liters, bool $full = true, string $fuel = 'diesel'): array
     {
-        return ['km' => $km, 'liters' => $liters, 'full_tank' => $full, 'fuel_type' => $fuel, 'refueled_at' => $date];
+        return ['id' => ++self::$lastId, 'km' => $km, 'liters' => $liters, 'full_tank' => $full, 'fuel_type' => $fuel, 'refueled_at' => $date];
     }
 }

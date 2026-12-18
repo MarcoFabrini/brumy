@@ -4,7 +4,7 @@ import { ZodError } from 'zod';
 import { Alert } from '@/components/ui';
 import { ChartsSkeleton } from './ChartsSkeleton';
 import { useApiErrorMessage } from '@/hooks/useApiErrorMessage';
-import type { DashboardCharts } from '@/api/types/dashboardCharts';
+import type { VehicleCharts } from '@/api/types/dashboardCharts';
 import { lazyNamed } from '@/lib/lazyNamed';
 
 // recharts (~400 kB) si scarica solo quando una sezione grafici compare davvero.
@@ -14,7 +14,7 @@ export interface ChartsSectionProps {
   /** Id dell'heading, unico nella pagina (la sezione ne è etichettata). */
   headingId: string;
   title: string;
-  data: DashboardCharts | undefined;
+  data: VehicleCharts | undefined;
   isLoading: boolean;
   error: unknown;
 }

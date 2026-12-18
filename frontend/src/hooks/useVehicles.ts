@@ -92,7 +92,7 @@ export function invalidateVehicleStats(qc: QueryClient, id: number) {
   void qc.invalidateQueries({ queryKey: dashboardKeys.all });
 }
 
-/** Grafici del solo veicolo (stesso contratto della dashboard), visibili a chi vede il veicolo. */
+/** Grafici del solo veicolo (contratto della dashboard più i singoli pieni), visibili a chi vede il veicolo. */
 export function useVehicleCharts(
   id: number,
   months = DASHBOARD_CHART_MONTHS,

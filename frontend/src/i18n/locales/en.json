@@ -140,7 +140,7 @@
       "monthly_spending": "Monthly spending",
       "spending_by_category": "Spending by category",
       "km_driven": "Distance driven",
-      "consumption": "Average consumption",
+      "consumption": "Consumption per fill-up",
       "series": {
         "refuelings": "Refuelings",
         "maintenances": "Maintenance",
@@ -155,6 +155,7 @@
       },
       "table": {
         "month": "Month",
+        "date": "Date",
         "total": "Total",
         "category": "Category",
         "amount": "Amount",
@@ -618,6 +619,9 @@
     "total_cost": "Total",
     "fuel_type": "Fuel",
     "full_tank": "Full tank",
+    "consumption": "Consumption",
+    "consumption_partial": "Worked out at the next full tank",
+    "consumption_unavailable": "Needs a valid earlier full tank",
     "station": "Station",
     "notes": "Notes",
     "select_vehicle": "Select vehicle",

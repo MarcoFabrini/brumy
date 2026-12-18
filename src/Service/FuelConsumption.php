@@ -25,8 +25,8 @@ namespace App\Service;
  * nell'intervallo sono in parte fatti con quello: attribuirli tutti al primo ne sovrastimerebbe
  * il consumo. Quell'intervallo viene scartato (il pieno successivo fa da nuovo punto di partenza).
  *
- * @phpstan-type RefuelingRow array{km: string|int, liters: string, full_tank: string|int|bool, fuel_type: string, refueled_at: string}
- * @phpstan-type FillInterval array{closedOn: string, km: int, liters: float}
+ * @phpstan-type RefuelingRow array{id: string|int, km: string|int, liters: string, full_tank: string|int|bool, fuel_type: string, refueled_at: string}
+ * @phpstan-type FillInterval array{refuelingId: int, closedOn: string, km: int, liters: float}
  */
 final class FuelConsumption
 {
@@ -42,7 +42,7 @@ final class FuelConsumption
      *
      * @param list<RefuelingRow> $rows tutti i rifornimenti di UN solo veicolo (anche dell'altro
      *                                 carburante), ordinati per data, km, id
-     * @return list<FillInterval> `closedOn` = data (Y-m-d) del pieno che chiude l'intervallo
+     * @return list<FillInterval> `refuelingId` e `closedOn` (Y-m-d) = il pieno che chiude l'intervallo
      */
     public function intervals(array $rows, string $fuel): array
     {
@@ -91,6 +91,7 @@ final class FuelConsumption
                 $deltaKm = (int) $row['km'] - $lastFullKm;
                 if ($litersSinceLastFull > 0) {
                     $intervals[] = [
+                        'refuelingId' => (int) $row['id'],
                         'closedOn' => substr($row['refueled_at'], 0, 10),
                         'km' => $deltaKm,
                         'liters' => $litersSinceLastFull,

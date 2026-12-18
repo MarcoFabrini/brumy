@@ -140,7 +140,7 @@
       "monthly_spending": "Spese mensili",
       "spending_by_category": "Spese per categoria",
       "km_driven": "Km percorsi",
-      "consumption": "Consumo medio",
+      "consumption": "Consumo per pieno",
       "series": {
         "refuelings": "Rifornimenti",
         "maintenances": "Manutenzioni",
@@ -155,6 +155,7 @@
       },
       "table": {
         "month": "Mese",
+        "date": "Data",
         "total": "Totale",
         "category": "Categoria",
         "amount": "Importo",
@@ -618,6 +619,9 @@
     "total_cost": "Totale",
     "fuel_type": "Carburante",
     "full_tank": "Pieno",
+    "consumption": "Consumo",
+    "consumption_partial": "Si calcola al prossimo pieno",
+    "consumption_unavailable": "Serve un pieno precedente valido",
     "station": "Distributore",
     "notes": "Note",
     "select_vehicle": "Seleziona veicolo",

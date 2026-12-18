@@ -17,13 +17,13 @@ import { useHiddenSeries } from '@/hooks/useHiddenSeries';
 
 export interface ConsumptionTrendChartProps {
   rows: ConsumptionRow[];
-  /** Una linea per carburante dei veicoli propri. */
+  /** Una linea per carburante del veicolo. */
   fuelTypes: string[];
 }
 
 /**
- * Consumo medio mensile (km/l) per carburante, fill-to-fill: il punto di un mese c'è solo se nel
- * mese si è chiuso un intervallo tra due pieni; la linea collega i mesi con un valore.
+ * Consumo (km/l) di ogni pieno per carburante, fill-to-fill: un punto per ogni pieno che chiude un intervallo
+ * valido (non il primo, né i parziali); la linea collega i pieni dello stesso carburante.
  */
 export function ConsumptionTrendChart({ rows, fuelTypes }: ConsumptionTrendChartProps) {
   const { t } = useTranslation();
@@ -40,7 +40,7 @@ export function ConsumptionTrendChart({ rows, fuelTypes }: ConsumptionTrendChart
       emptyMessage={t('dashboard.charts.empty.consumption')}
       isEmpty={!hasConsumption(rows)}
       table={{
-        columns: [t('dashboard.charts.table.month'), ...fuelTypes.map(fuelName)],
+        columns: [t('dashboard.charts.table.date'), ...fuelTypes.map(fuelName)],
         rows: rows.map((row) => [
           row.label,
           ...fuelTypes.map((fuel) => {

@@ -296,13 +296,13 @@ final class VehicleController extends AbstractController
     }
 
     /**
-     * Serie mensili per i grafici del solo veicolo: stesso contratto di GET /api/dashboard/charts.
+     * Serie mensili per i grafici del solo veicolo: stesso contratto di GET /api/dashboard/charts più `fills`, un punto per pieno.
      * Le vede chi può vedere il veicolo (proprietario, owner/admin dell'org, condivisione in sola
      * lettura); a differenza della dashboard un veicolo archiviato è incluso.
      */
     #[OA\Get(
         summary: 'Monthly chart series of a single vehicle',
-        description: 'Same payload and `months` window as GET /api/dashboard/charts, computed on this vehicle only (fuelTypes = its own fuels). Visible to anyone with VEHICLE_VIEW: owner, org owner/admin, read-only shares. Archived vehicles are included.',
+        description: 'Same payload and `months` window as GET /api/dashboard/charts plus `fills`, computed on this vehicle only (fuelTypes = its own fuels). Visible to anyone with VEHICLE_VIEW: owner, org owner/admin, read-only shares. Archived vehicles are included.',
         parameters: [
             new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer')),
             new OA\Parameter(
@@ -323,6 +323,12 @@ final class VehicleController extends AbstractController
                     new OA\Property(property: 'months', type: 'array', items: new OA\Items(type: 'object')),
                     new OA\Property(property: 'spendingByCategory', type: 'array', items: new OA\Items(type: 'object')),
                     new OA\Property(property: 'totals', type: 'object'),
+                    new OA\Property(property: 'fills', type: 'array', description: 'One point per full tank closing a valid fill-to-fill interval in the window, by date ascending', items: new OA\Items(properties: [
+                        new OA\Property(property: 'refuelingId', type: 'integer'),
+                        new OA\Property(property: 'date', type: 'string', format: 'date', example: '2026-10-24'),
+                        new OA\Property(property: 'fuelType', type: 'string', example: 'diesel'),
+                        new OA\Property(property: 'consumption', type: 'number', nullable: true, description: 'km/l'),
+                    ])),
                 ]),
             ),
             new OA\Response(response: 403, description: 'No VIEW permission'),

@@ -59,6 +59,7 @@ const charts = {
   ],
   spendingByCategory: [{ category: 'fuel', name: null, amount: '10.00' }],
   totals: { spending: '10.00', kmDriven: 100 },
+  fills: [{ refuelingId: 3, date: '2026-10-12', fuelType: 'diesel', consumption: 12.5 }],
 };
 
 const stats = {

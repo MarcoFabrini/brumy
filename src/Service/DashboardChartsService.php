@@ -56,6 +56,16 @@ use Doctrine\DBAL\Connection;
  *     spendingByCategory: list<CategorySlice>,
  *     totals: array{spending: string, kmDriven: int},
  * }
+ * @phpstan-type FillPoint array{refuelingId: int, date: string, fuelType: string, consumption: float|null}
+ * @phpstan-type VehicleCharts array{
+ *     from: string,
+ *     to: string,
+ *     fuelTypes: list<string>,
+ *     months: list<MonthPoint>,
+ *     spendingByCategory: list<CategorySlice>,
+ *     totals: array{spending: string, kmDriven: int},
+ *     fills: list<FillPoint>,
+ * }
  */
 final class DashboardChartsService
 {
@@ -102,14 +112,19 @@ final class DashboardChartsService
      */
     public function compute(User $user, Organization $org, int $months): array
     {
-        return $this->computeForVehicles($this->vehicleRepo->findOwnedByUserInOrganization($user, $org), $months);
+        $charts = $this->computeForVehicles($this->vehicleRepo->findOwnedByUserInOrganization($user, $org), $months);
+        // I singoli pieni hanno senso per un veicolo solo: mescolati tra più veicoli non formano una serie.
+        unset($charts['fills']);
+
+        return $charts;
     }
 
     /**
      * Grafici di un solo veicolo (anche archiviato). Il servizio non autorizza: il chiamante deve
      * aver già caricato il veicolo nell'org attiva e verificato VEHICLE_VIEW.
+     * Rispetto alla dashboard ha in più `fills`: un punto per ogni pieno che chiude un intervallo valido.
      *
-     * @return DashboardCharts
+     * @return VehicleCharts
      */
     public function computeForVehicle(Vehicle $vehicle, int $months): array
     {
@@ -120,7 +135,7 @@ final class DashboardChartsService
      * Serie pronte per JSON: `consumption` è una mappa carburante → valore e, vuota (nessun
      * veicolo), va serializzata come `{}` e non come lista `[]`.
      *
-     * @param DashboardCharts $charts
+     * @param DashboardCharts|VehicleCharts $charts
      * @return array<string, mixed>
      */
     public static function toJson(array $charts): array
@@ -138,7 +153,7 @@ final class DashboardChartsService
      * Tutti i mesi della finestra sono presenti in ordine crescente, anche se vuoti.
      *
      * @param list<Vehicle> $vehicles
-     * @return DashboardCharts
+     * @return VehicleCharts
      */
     private function computeForVehicles(array $vehicles, int $months): array
     {
@@ -178,7 +193,11 @@ final class DashboardChartsService
             }
         }
         $kmDriven = $ids === [] ? [] : $this->monthlyKmDriven($vehicles, $monthKeys, $from, $until);
-        $consumption = $ids === [] ? [] : $this->monthlyConsumption($vehicles, $from, $until);
+        $closed = $ids === [] ? [] : $this->closedIntervals($vehicles, $from, $until);
+        $consumption = [];
+        foreach ($closed as ['fuelType' => $fuel, 'interval' => $interval]) {
+            $consumption[substr($interval['closedOn'], 0, 7)][$fuel][] = $interval;
+        }
 
         $points = [];
         $totalCents = 0;
@@ -220,6 +239,7 @@ final class DashboardChartsService
             'months' => $points,
             'spendingByCategory' => self::byCategory($slices + $expenseCategories),
             'totals' => ['spending' => self::money($totalCents), 'kmDriven' => $totalKm],
+            'fills' => $this->fillPoints($closed),
         ];
     }
 
@@ -401,18 +421,18 @@ final class DashboardChartsService
     }
 
     /**
-     * Intervalli fill-to-fill chiusi nella finestra, per mese del pieno di chiusura e carburante.
+     * Intervalli fill-to-fill chiusi nella finestra, col loro carburante.
      * Gli intervalli si calcolano per singolo veicolo su tutta la sua storia (un pieno precedente
      * alla finestra resta un'ancora valida), mai mescolando rifornimenti di veicoli diversi.
      *
      * @param list<Vehicle> $vehicles
-     * @return array<string, array<string, list<FillInterval>>> mese (Y-m) → carburante → intervalli
+     * @return list<array{fuelType: string, interval: FillInterval}>
      */
-    private function monthlyConsumption(array $vehicles, string $from, string $until): array
+    private function closedIntervals(array $vehicles, string $from, string $until): array
     {
-        /** @var list<array{vehicle_id: string|int, km: string|int, liters: string, full_tank: string|int|bool, fuel_type: string, refueled_at: string}> $rows */
+        /** @var list<array{vehicle_id: string|int, id: string|int, km: string|int, liters: string, full_tank: string|int|bool, fuel_type: string, refueled_at: string}> $rows */
         $rows = $this->db->fetchAllAssociative(
-            'SELECT vehicle_id, km, liters, full_tank, fuel_type, refueled_at
+            'SELECT vehicle_id, id, km, liters, full_tank, fuel_type, refueled_at
              FROM refuelings
              WHERE vehicle_id IN (:ids) AND refueled_at < :until
              ORDER BY vehicle_id ASC, refueled_at ASC, km ASC, id ASC',
@@ -434,12 +454,31 @@ final class DashboardChartsService
                     if ($interval['closedOn'] < $from) {
                         continue; // chiuso prima della finestra: serviva solo come ancora
                     }
-                    $result[substr($interval['closedOn'], 0, 7)][$fuel->value][] = $interval;
+                    $result[] = ['fuelType' => $fuel->value, 'interval' => $interval];
                 }
             }
         }
 
         return $result;
+    }
+
+    /**
+     * Un punto per intervallo, in ordine di data: i carburanti di un bi-fuel si alternano. L'ordinamento è stabile,
+     * quindi due pieni dello stesso giorno restano nell'ordine dell'odometro.
+     *
+     * @param list<array{fuelType: string, interval: FillInterval}> $closed
+     * @return list<FillPoint>
+     */
+    private function fillPoints(array $closed): array
+    {
+        usort($closed, static fn (array $a, array $b): int => $a['interval']['closedOn'] <=> $b['interval']['closedOn']);
+
+        return array_map(fn (array $item): array => [
+            'refuelingId' => $item['interval']['refuelingId'],
+            'date' => $item['interval']['closedOn'],
+            'fuelType' => $item['fuelType'],
+            'consumption' => $this->consumption->kmPerLiter([$item['interval']]),
+        ], $closed);
     }
 
     // ----- helper puri -----

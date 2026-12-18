@@ -2,7 +2,7 @@ import { authFetch } from '@/api/client';
 import { listUrl } from '@/api/endpoints/listUrl';
 import type { CreateVehicleDto, UpdateVehicleDto, Vehicle } from '@/api/types/vehicle';
 import type { VehicleStats } from '@/api/types/vehicleStats';
-import { dashboardChartsSchema, type DashboardCharts } from '@/api/types/dashboardCharts';
+import { vehicleChartsSchema, type VehicleCharts } from '@/api/types/dashboardCharts';
 import {
   transferCandidatesSchema,
   type TransferCandidate,
@@ -61,9 +61,9 @@ export function getVehicleStats(id: number) {
 }
 
 /** Grafici del solo veicolo degli ultimi `months` mesi: stesso contratto della dashboard. */
-export async function getVehicleCharts(id: number, months: number): Promise<DashboardCharts> {
+export async function getVehicleCharts(id: number, months: number): Promise<VehicleCharts> {
   const raw = await authFetch<unknown>(`/api/vehicles/${id}/charts?months=${months}`);
-  return dashboardChartsSchema.parse(raw);
+  return vehicleChartsSchema.parse(raw);
 }
 
 /** Membri dell'organizzazione del veicolo a cui lo si può cedere (esclusi il proprietario attuale e chi non è accettato). */

@@ -173,6 +173,56 @@ final class RefuelingControllerTest extends ApiTestCase
         self::assertSame([], static::getContainer()->get('doctrine')->getRepository(UserValue::class)->findAll());
     }
 
+    public function testConsumptionOfTheFillIsReturnedOnCreateAndDetail(): void
+    {
+        [, $org, $token] = $this->createAuthenticatedUser();
+        $vehicle = VehicleFactory::createOne(['organization' => $org]);
+        // Un altro veicolo con pieni propri non deve entrare nel calcolo.
+        RefuelingFactory::createOne(['organization' => $org, 'vehicle' => VehicleFactory::createOne(['organization' => $org]), 'refueledAt' => new \DateTimeImmutable('2026-05-05'), 'km' => 10400]);
+
+        $first = $this->createFill((int) $vehicle->getId(), $token, '2026-05-01', 10000, '40.000');
+        self::assertArrayHasKey('consumption', $first);
+        self::assertNull($first['consumption'], 'il primo pieno è solo il punto di partenza');
+
+        $partial = $this->createFill((int) $vehicle->getId(), $token, '2026-05-08', 10300, '10.000', full: false);
+        self::assertNull($partial['consumption']);
+
+        // (10650 - 10000) / (10 + 30) = 16.25 km/l
+        $second = $this->createFill((int) $vehicle->getId(), $token, '2026-05-15', 10650, '30.000');
+        self::assertSame(16.25, $second['consumption']);
+
+        $this->jsonRequest('GET', '/api/refuelings/'.$second['id'], session: $token);
+        self::assertSame(16.25, $this->jsonBody()['consumption']);
+    }
+
+    public function testEditingAnEarlierRefuelingChangesTheConsumptionOfTheNextFill(): void
+    {
+        [, $org, $token] = $this->createAuthenticatedUser();
+        $vehicle = VehicleFactory::createOne(['organization' => $org]);
+        $first = $this->createFill((int) $vehicle->getId(), $token, '2026-05-01', 10000, '40.000');
+        $second = $this->createFill((int) $vehicle->getId(), $token, '2026-05-15', 10500, '40.000');
+        self::assertSame(12.5, $second['consumption']);
+
+        $this->jsonRequest('PUT', '/api/refuelings/'.$first['id'], [...$this->refuelingBody($vehicle->getId(), null), 'km' => 10100], session: $token);
+        self::assertResponseIsSuccessful();
+        self::assertNull($this->jsonBody()['consumption']);
+
+        $this->jsonRequest('GET', '/api/refuelings/'.$second['id'], session: $token);
+        self::assertSame(10, $this->jsonBody()['consumption']);
+    }
+
+    /** @return array<string, mixed> */
+    private function createFill(int $vehicleId, string $token, string $date, int $km, string $liters, bool $full = true): array
+    {
+        $this->jsonRequest('POST', '/api/refuelings', [
+            ...$this->refuelingBody($vehicleId, null),
+            'refueledAt' => $date, 'km' => $km, 'liters' => $liters, 'fullTank' => $full,
+        ], session: $token);
+        self::assertResponseStatusCodeSame(201);
+
+        return $this->jsonBody();
+    }
+
     /**
      * @return array<string, mixed>
      */

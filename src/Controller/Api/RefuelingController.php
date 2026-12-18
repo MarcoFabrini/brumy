@@ -18,6 +18,7 @@ use App\Service\AttachmentCleaner;
 use App\Service\FuelPrices\FuelPrices;
 use App\Service\Search\ListSearch;
 use App\Service\UserValues;
+use App\Service\VehicleStatsService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -27,6 +28,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 
 #[OA\Tag(name: 'Refueling')]
 #[Route('/api/refuelings', name: 'api_refuelings_')]
@@ -34,6 +36,8 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 final class RefuelingController extends AbstractController
 {
     use ProblemDetailsResponseTrait;
+
+    private const CONSUMPTION_DOC = 'km/l since the previous full tank (fill-to-fill), computed on read. Null when this refueling closes no valid interval: partial, first full tank, inconsistent odometer, other fuel in between.';
 
     public function __construct(
         private readonly EntityManagerInterface $em,
@@ -43,6 +47,8 @@ final class RefuelingController extends AbstractController
         private readonly AttachmentCleaner $attachmentCleaner,
         private readonly UserValues $values,
         private readonly FuelPrices $fuelPrices,
+        private readonly VehicleStatsService $stats,
+        private readonly NormalizerInterface $normalizer,
     ) {
     }
 
@@ -86,21 +92,21 @@ final class RefuelingController extends AbstractController
     #[OA\Get(
         summary: 'Refueling detail',
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))],
-        responses: [new OA\Response(response: 200, description: 'Refueling', content: new OA\JsonContent(ref: new Model(type: Refueling::class, groups: ['refueling:read', 'vehicle:nested', 'user_value:nested'])))],
+        responses: [new OA\Response(response: 200, description: 'Refueling', content: new OA\JsonContent(allOf: [new OA\Schema(ref: new Model(type: Refueling::class, groups: ['refueling:read', 'vehicle:nested', 'user_value:nested'])), new OA\Schema(properties: [new OA\Property(property: 'consumption', type: 'number', nullable: true, description: self::CONSUMPTION_DOC)])]))],
     )]
     #[Route('/{id}', name: 'get', methods: ['GET'], requirements: ['id' => '\d+'])]
     public function get(int $id): JsonResponse
     {
         $r = $this->mustFind($id);
         $this->denyAccessUnlessGranted(VehicleVoter::VIEW, $r);
-        return $this->json($r, context: ['groups' => ['refueling:read', 'vehicle:nested', 'user_value:nested']]);
+        return $this->detailResponse($r);
     }
 
     #[OA\Post(
         summary: 'Create refueling (total_cost computed by DB)',
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: new Model(type: RefuelingRequest::class))),
         responses: [
-            new OA\Response(response: 201, description: 'Created with computed totalCost', content: new OA\JsonContent(ref: new Model(type: Refueling::class, groups: ['refueling:read', 'vehicle:nested', 'user_value:nested']))),
+            new OA\Response(response: 201, description: 'Created with computed totalCost', content: new OA\JsonContent(allOf: [new OA\Schema(ref: new Model(type: Refueling::class, groups: ['refueling:read', 'vehicle:nested', 'user_value:nested'])), new OA\Schema(properties: [new OA\Property(property: 'consumption', type: 'number', nullable: true, description: self::CONSUMPTION_DOC)])])),
             new OA\Response(response: 422, description: 'validation_failed'),
         ],
     )]
@@ -139,14 +145,14 @@ final class RefuelingController extends AbstractController
         // Refresh per popolare total_cost calcolato dal DB
         $this->em->refresh($r);
 
-        return $this->json($r, 201, context: ['groups' => ['refueling:read', 'vehicle:nested', 'user_value:nested']]);
+        return $this->detailResponse($r, 201);
     }
 
     #[OA\Put(
         summary: 'Update refueling',
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: new Model(type: RefuelingRequest::class))),
-        responses: [new OA\Response(response: 200, description: 'Updated', content: new OA\JsonContent(ref: new Model(type: Refueling::class, groups: ['refueling:read', 'vehicle:nested', 'user_value:nested'])))],
+        responses: [new OA\Response(response: 200, description: 'Updated', content: new OA\JsonContent(allOf: [new OA\Schema(ref: new Model(type: Refueling::class, groups: ['refueling:read', 'vehicle:nested', 'user_value:nested'])), new OA\Schema(properties: [new OA\Property(property: 'consumption', type: 'number', nullable: true, description: self::CONSUMPTION_DOC)])]))],
     )]
     #[Route('/{id}', name: 'update', methods: ['PUT'], requirements: ['id' => '\d+'])]
     public function update(int $id, #[MapRequestPayload] RefuelingRequest $payload): JsonResponse
@@ -176,7 +182,7 @@ final class RefuelingController extends AbstractController
         $this->em->flush();
         $this->em->refresh($r);
 
-        return $this->json($r, context: ['groups' => ['refueling:read', 'vehicle:nested', 'user_value:nested']]);
+        return $this->detailResponse($r);
     }
 
     #[OA\Delete(
@@ -216,6 +222,16 @@ final class RefuelingController extends AbstractController
         }
 
         return $this->fieldProblem('fuelType', 'refueling.fuel_type_not_supported');
+    }
+
+    /** Il rifornimento con il `consumption` del pieno, che non è un dato salvato ma dipende dai rifornimenti precedenti. */
+    private function detailResponse(Refueling $r, int $status = 200): JsonResponse
+    {
+        /** @var array<string, mixed> $data */
+        $data = $this->normalizer->normalize($r, 'json', ['groups' => ['refueling:read', 'vehicle:nested', 'user_value:nested']]);
+        $data['consumption'] = $this->stats->consumptionOfRefueling($r);
+
+        return new JsonResponse($data, $status);
     }
 
     private function mustFind(int $id): Refueling

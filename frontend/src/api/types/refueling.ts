@@ -11,6 +11,8 @@ export interface RefuelingResponse {
   totalCost: string | null;    // decimal string (server-computed)
   fuelType: FuelType;
   fullTank: boolean;
+  /** km/l dal pieno precedente, null se non calcolabile. Solo nel dettaglio, non negli elenchi. */
+  consumption?: number | null;
   station?: { id: number; name: string } | null;
   description?: string | null;
   notes?: string | null;
@@ -26,6 +28,8 @@ export interface Refueling {
   totalCost: string | null;
   fuelType: FuelType;
   fullTank: boolean;
+  /** km/l dal pieno precedente, null se non calcolabile o se il record viene da un elenco. */
+  consumption: number | null;
   station: string | null;
   description: string | null;
   notes: string | null;
@@ -59,6 +63,7 @@ export function adaptRefueling(raw: RefuelingResponse): Refueling {
     totalCost: raw.totalCost,
     fuelType: raw.fuelType,
     fullTank: raw.fullTank,
+    consumption: raw.consumption ?? null,
     station: raw.station?.name ?? null,
     description: raw.description ?? null,
     notes: raw.notes ?? null,

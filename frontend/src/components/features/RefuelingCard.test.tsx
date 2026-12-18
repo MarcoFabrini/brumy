@@ -15,6 +15,7 @@ const refueling: Refueling = {
   totalCost: '1234.50',
   fuelType: 'diesel',
   fullTank: true,
+  consumption: null,
   station: null,
   notes: null,
 };
